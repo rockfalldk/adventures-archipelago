@@ -65,7 +65,7 @@ class YodaStoriesBridge:
         while True:
             while b"\n" in buf:
                 raw, buf = buf.split(b"\n", 1)
-                text = raw.decode()
+                text = raw.decode("latin-1")
                 if text == "END":
                     return lines
                 if text.startswith("ERR"):
