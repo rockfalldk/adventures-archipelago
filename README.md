@@ -55,6 +55,34 @@ files themselves are never shared - only these small text lists.
    (https://github.com/ArchipelagoMW/Archipelago).
 4. Generate a seed and connect the client.
 
+## Quickstart on Linux (e.g. Linux Mint) - no Windows needed
+
+The DesktopAdventures engine runs natively on Linux; the original Windows
+.exe/.dll files are not needed. Only the game's data file is required.
+
+```sh
+sudo apt install cmake build-essential libsdl2-dev libsdl2-mixer-dev python3 git
+
+git clone https://github.com/shinyquagsire23/DesktopAdventures
+cd DesktopAdventures
+git apply /path/to/engine-bridge/0001-add-archipelago-bridge-to-desktopadventures.patch
+mkdir build && cd build && cmake .. && make
+
+cp /path/to/game/CD/YODESK.DTA ../bin/
+cd ../bin && ./DesktopAdventures
+```
+
+In another terminal, dump the game's ID-to-name table (only text is shared,
+never game files):
+
+```python
+from Client import YodaStoriesBridge
+b = YodaStoriesBridge()          # connects to 127.0.0.1:38281
+b.connect()
+names = b.dump_names()           # {item_id: name}
+print(names)
+```
+
 ## Status
 
 Scaffold: the world generates and passes Archipelago's ID test suite, and the
