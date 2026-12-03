@@ -32,21 +32,23 @@ def main():
         map_id = int(fn[len("yoda_scripts_"):-len(".json")])
         with open(os.path.join(dumpdir, fn)) as f:
             scripts = json.load(f)
-        for iact in scripts:
+        for iact_idx, iact in enumerate(scripts):
             for trig in iact["triggers"]:
                 if trig["name"] in REQ_TRIGGERS and trig["args"]:
                     iid = trig["args"][0]
                     req[map_id].add(iid)
                     item_use[iid] += 1
-                if trig["name"] in INTERESTING_TRIGGERS:
-                    flags[map_id].append((trig["name"], trig["args"]))
+                if trig["name"] in INTERESTING_TRIGGERS or trig["name"] in REQ_TRIGGERS:
+                    flags[map_id].append({"iact": iact_idx, "kind": "trig", "name": trig["name"], "args": trig["args"]})
             for cmd in iact["commands"]:
                 if cmd["name"] in GIVE_COMMANDS and cmd["args"]:
                     give[map_id].add(cmd["args"][0])
+                    flags[map_id].append({"iact": iact_idx, "kind": "cmd", "name": cmd["name"], "args": cmd["args"]})
                 elif cmd["name"] == "WarpToMap" and cmd["args"]:
                     warps[map_id].add(cmd["args"][0])
+                    flags[map_id].append({"iact": iact_idx, "kind": "cmd", "name": cmd["name"], "args": cmd["args"]})
                 elif cmd["name"] in INTERESTING_COMMANDS:
-                    flags[map_id].append((cmd["name"], cmd["args"]))
+                    flags[map_id].append({"iact": iact_idx, "kind": "cmd", "name": cmd["name"], "args": cmd["args"]})
 
     def nm(iid):
         return f"{iid:#x} {names.get(iid, '?')}"
@@ -65,7 +67,19 @@ def main():
     print()
     print("=== INTERESTING flags (GameCompleted/GlobalVar/Warp cmds) per map ===")
     for m in sorted(flags):
-        print(f"map {m}: " + "; ".join(f"{n} {a}" for n, a in flags[m]))
+        print(f"map {m}: " + "; ".join(f"{e['name']} {e['args']}" for e in flags[m]))
+    world_data = {
+        "zones": sorted(int(f[len("yoda_scripts_"):-len(".json")]) for f in files),
+        "warps": {str(m): sorted(w) for m, w in warps.items()},
+        "give": {str(m): sorted(g) for m, g in give.items()},
+        "req": {str(m): sorted(r) for m, r in req.items()},
+        "events": {str(m): flags[m] for m in sorted(flags)},
+    }
+    out = os.path.join(dumpdir, "yoda_world_data.json")
+    with open(out, "w") as f:
+        json.dump(world_data, f)
+    print()
+    print("wrote", out)
     print()
     print("=== ITEM REQUIREMENT COUNT (most-gated items) ===")
     for iid, cnt in sorted(item_use.items(), key=lambda kv: -kv[1])[:30]:
