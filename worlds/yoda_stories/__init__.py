@@ -16,15 +16,15 @@ class YodaStoriesWorld(World):
 
     def create_regions(self):
         menu = Region("Menu", self.player, self.multiworld)
-        regions = {}
-        for loc_name, loc_data in advancement_table.items():
-            region = Region(loc_data.region, self.player, self.multiworld)
-            region.locations.append(YodaStoriesLocation(self.player, loc_name, loc_data.id, region))
-            regions[loc_data.region] = region
-            entrance = Entrance(self.player, f"Menu -> {loc_data.region}", menu)
-            menu.exits.append(entrance)
-            entrance.connect(region)
-        self.multiworld.regions += [menu] + list(regions.values())
+        field = Region("Field", self.player, self.multiworld)
+        field.locations += [
+            YodaStoriesLocation(self.player, loc_name, loc_data.id, field)
+            for loc_name, loc_data in advancement_table.items()
+        ]
+        entrance = Entrance(self.player, "Menu -> Field", menu)
+        menu.exits.append(entrance)
+        entrance.connect(field)
+        self.multiworld.regions += [menu, field]
 
     def create_items(self):
         itempool = [self.create_item(name) for name in item_table]
