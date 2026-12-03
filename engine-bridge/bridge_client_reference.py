@@ -61,12 +61,20 @@ class YodaStoriesBridge:
             raise ConnectionError("bridge not connected")
         self._sock.sendall((request + "\n").encode())
         buf = b""
-        while not buf.endswith(b"END\n"):
+        lines = []
+        while True:
+            while b"\n" in buf:
+                raw, buf = buf.split(b"\n", 1)
+                text = raw.decode()
+                if text == "END":
+                    return lines
+                if text.startswith("ERR"):
+                    raise RuntimeError(f"bridge returned error for {request!r} (old engine build?)")
+                lines.append(text)
             chunk = self._sock.recv(65536)
             if not chunk:
-                break
+                return lines
             buf += chunk
-        return buf.decode().strip().split("\n")[:-1]
 
     def dump_zones(self) -> dict:
         zones = {}
