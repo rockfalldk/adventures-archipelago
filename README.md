@@ -41,6 +41,8 @@ flags) so a client can report location checks and inject received items.
 | `GIVE <hex>`     | `OK` (adds item to inventory)              |
 | `TAKE <hex>`     | `OK` (removes item from inventory)         |
 | `DUMP names`     | `NAME <id_hex> <name>` lines, then `END`  |
+| `DUMP zones`     | `ZONE <map_id> iacts=<count>` lines, then `END` |
+| `DUMP scripts <map_hex>` | `IACT`/`TRIG`/`CMD`/`STR` lines, then `END` |
 
 `DUMP names` lists the game's object/item name table (ID to name) and is how
 the item table for the world is mapped from a local copy of the game. Game

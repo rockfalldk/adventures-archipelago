@@ -22,10 +22,10 @@ index 884936b..61dac23 100644
      src/character.c
 diff --git a/src/ap_bridge.c b/src/ap_bridge.c
 new file mode 100644
-index 0000000..0b724fd
+index 0000000..802ee35
 --- /dev/null
 +++ b/src/ap_bridge.c
-@@ -0,0 +1,244 @@
+@@ -0,0 +1,311 @@
 +#include "ap_bridge.h"
 +
 +#ifdef PC_BUILD
@@ -44,6 +44,10 @@ index 0000000..0b724fd
 +#include "map.h"
 +#include "player.h"
 +#include "tname.h"
++#include "assets.h"
++
++extern char triggers[0x24][30];
++extern char commands[0x26][30];
 +
 +#define AP_BRIDGE_PORT 38281
 +#define AP_BRIDGE_BACKLOG 1
@@ -134,12 +138,75 @@ index 0000000..0b724fd
 +    else if (strcmp(cmd, "DUMP") == 0)
 +    {
 +        char what[32];
-+        if (sscanf(line, "%*s %31s", what) == 1 && strcmp(what, "names") == 0)
++        unsigned int marg = 0;
++        if (sscanf(line, "%*s %31s", what) != 1)
++        {
++            send_line("ERR\n");
++            return;
++        }
++        if (strcmp(what, "names") == 0)
 +        {
 +            for (u32 i = 0; i < 0x10000; i++)
 +            {
 +                if (tile_names[i] != NULL && strcmp(tile_names[i], "NO NAME") != 0)
 +                    send_line("NAME %04x %s\n", i, tile_names[i]);
++            }
++            send_line("END\n");
++        }
++        else if (strcmp(what, "zones") == 0)
++        {
++            for (u32 m = 0; m < NUM_MAPS; m++)
++                send_line("ZONE %u iacts=%u\n", m, (zone_data[m] ? zone_data[m]->num_iacts : 0));
++            send_line("END\n");
++        }
++        else if (strcmp(what, "scripts") == 0)
++        {
++            if (sscanf(line, "%*s %*s %x", &marg) != 1 || marg >= NUM_MAPS || !zone_data[marg])
++            {
++                send_line("ERR\n");
++                return;
++            }
++            izon_data *z = zone_data[marg];
++            for (u16 i = 0; i < z->num_iacts; i++)
++            {
++                send_line("IACT %u\n", i);
++                seek(z->iact_offsets[i]);
++                read_long();
++                read_long();
++                u16 ntrig = read_short();
++                for (u16 k = 0; k < ntrig; k++)
++                {
++                    u16 command = read_short();
++                    u16 args[6];
++                    for (int j = 0; j < 6; j++)
++                        args[j] = read_short();
++                    send_line("TRIG %s %04x %04x %04x %04x %04x %04x\n",
++                              command < 0x24 ? triggers[command] : "Unk",
++                              args[0], args[1], args[2], args[3], args[4], args[5]);
++                }
++                u16 ncmd = read_short();
++                for (u16 k = 0; k < ncmd; k++)
++                {
++                    u16 command = read_short();
++                    u16 args[5];
++                    for (int j = 0; j < 5; j++)
++                        args[j] = read_short();
++                    u16 slen = read_short();
++                    send_line("CMD %s %04x %04x %04x %04x %04x %04x\n",
++                              command < 0x26 ? commands[command] : "Unk",
++                              args[0], args[1], args[2], args[3], args[4], slen);
++                    if (slen)
++                    {
++                        u16 n = slen > 400 ? 400 : slen;
++                        char str[401];
++                        for (u16 l = 0; l < n; l++)
++                            str[l] = (char)read_byte();
++                        for (u16 l = n; l < slen; l++)
++                            read_byte();
++                        str[n] = 0;
++                        send_line("STR \"%s\"\n", str);
++                    }
++                }
 +            }
 +            send_line("END\n");
 +        }

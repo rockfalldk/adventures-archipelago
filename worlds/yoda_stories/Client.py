@@ -56,6 +56,43 @@ class YodaStoriesBridge:
     def take(self, item_id: int) -> bool:
         return self._cmd(f"TAKE {item_id:x}") == "OK"
 
+    def _dump(self, request: str) -> list:
+        if self._sock is None:
+            raise ConnectionError("bridge not connected")
+        self._sock.sendall((request + "\n").encode())
+        buf = b""
+        while not buf.endswith(b"END\n"):
+            chunk = self._sock.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+        return buf.decode().strip().split("\n")[:-1]
+
+    def dump_zones(self) -> dict:
+        zones = {}
+        for line in self._dump("DUMP zones"):
+            if line.startswith("ZONE "):
+                _,zid, rest = line.split(" ", 2)
+                zones[int(zid)] = int(rest.split("=")[1])
+        return zones
+
+    def dump_scripts(self, map_id: int) -> list:
+        scripts = []
+        current = None
+        for line in self._dump(f"DUMP scripts {map_id:x}"):
+            if line.startswith("IACT "):
+                current = {"triggers": [], "commands": []}
+                scripts.append(current)
+            elif line.startswith("TRIG ") and current is not None:
+                parts = line.split()
+                current["triggers"].append({"name": parts[1], "args": [int(a, 16) for a in parts[2:]]})
+            elif line.startswith("CMD ") and current is not None:
+                parts = line.split()
+                current["commands"].append({"name": parts[1], "args": [int(a, 16) for a in parts[2:]]})
+            elif line.startswith("STR ") and current is not None and current["commands"]:
+                current["commands"][-1]["text"] = line[5:-1]
+        return scripts
+
     def dump_names(self) -> dict:
         if self._sock is None:
             raise ConnectionError("bridge not connected")
