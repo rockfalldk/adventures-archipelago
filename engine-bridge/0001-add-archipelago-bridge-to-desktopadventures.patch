@@ -13,10 +13,10 @@ index 884936b..c9aa061 100644
      src/character.c
 diff --git a/src/ap_bridge.c b/src/ap_bridge.c
 new file mode 100644
-index 0000000..9d4c0b5
+index 0000000..0b724fd
 --- /dev/null
 +++ b/src/ap_bridge.c
-@@ -0,0 +1,228 @@
+@@ -0,0 +1,244 @@
 +#include "ap_bridge.h"
 +
 +#ifdef PC_BUILD
@@ -34,6 +34,7 @@ index 0000000..9d4c0b5
 +
 +#include "map.h"
 +#include "player.h"
++#include "tname.h"
 +
 +#define AP_BRIDGE_PORT 38281
 +#define AP_BRIDGE_BACKLOG 1
@@ -117,6 +118,21 @@ index 0000000..9d4c0b5
 +                send_line("FLAG %d\n", map_get_iact_flagonce((int)arg) ? 1 : 0);
 +            else
 +                send_line("ERR\n");
++        }
++        else
++            send_line("ERR\n");
++    }
++    else if (strcmp(cmd, "DUMP") == 0)
++    {
++        char what[32];
++        if (sscanf(line, "%*s %31s", what) == 1 && strcmp(what, "names") == 0)
++        {
++            for (u32 i = 0; i < 0x10000; i++)
++            {
++                if (tile_names[i] != NULL && strcmp(tile_names[i], "NO NAME") != 0)
++                    send_line("NAME %04x %s\n", i, tile_names[i]);
++            }
++            send_line("END\n");
 +        }
 +        else
 +            send_line("ERR\n");

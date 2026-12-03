@@ -30,11 +30,12 @@ the DesktopAdventures README. The bridge starts automatically and listens on
   `src/ap_bridge.c`, `src/include/ap_bridge.h`, hooks in `src/pc/main.c` and
   registers the files in `CMakeLists.txt`
 - `bridge_client_reference.py` - reference Python client for the protocol
-  (same file as `worlds/yoda_stories/Client.py`)
+  (same file as `worlds/yoda_stories/Client.py`), including `dump_names()`
+  which retrieves the game's ID-to-name table via `DUMP names`
 
 ## Verified
 
 - `gcc -fsyntax-only` clean with the project's flags (`-std=c99 -Wall
   -DPC_BUILD -DLITTLE_ENDIAN`)
 - Protocol verified end-to-end: compiled `src/ap_bridge.c` with a stub harness
-  and exercised every command from the Python client
+  and exercised every command from the Python client, including `DUMP names`

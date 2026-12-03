@@ -55,3 +55,20 @@ class YodaStoriesBridge:
 
     def take(self, item_id: int) -> bool:
         return self._cmd(f"TAKE {item_id:x}") == "OK"
+
+    def dump_names(self) -> dict:
+        if self._sock is None:
+            raise ConnectionError("bridge not connected")
+        self._sock.sendall(b"DUMP names\n")
+        buf = b""
+        while not buf.endswith(b"END\n"):
+            chunk = self._sock.recv(4096)
+            if not chunk:
+                break
+            buf += chunk
+        names = {}
+        for line in buf.decode().strip().split("\n"):
+            if line.startswith("NAME "):
+                _, id_hex, name = line.split(" ", 2)
+                names[int(id_hex, 16)] = name
+        return names

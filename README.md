@@ -40,6 +40,11 @@ flags) so a client can report location checks and inject received items.
 | `GET flag <hex>` | `FLAG 0|1`                                 |
 | `GIVE <hex>`     | `OK` (adds item to inventory)              |
 | `TAKE <hex>`     | `OK` (removes item from inventory)         |
+| `DUMP names`     | `NAME <id_hex> <name>` lines, then `END`  |
+
+`DUMP names` lists the game's object/item name table (ID to name) and is how
+the item table for the world is mapped from a local copy of the game. Game
+files themselves are never shared - only these small text lists.
 
 ## Setup
 
