@@ -102,6 +102,26 @@ names = b.dump_names()           # {item_id: name}
 print(names)
 ```
 
+## Running a game (client)
+
+Inside an Archipelago checkout with `worlds/yoda_stories/` copied in:
+
+```sh
+# terminal 1: the patched engine running Yoda Stories (bridge on 127.0.0.1:38281)
+cd DesktopAdventures/bin && __GLX_VENDOR_LIBRARY_NAME=mesa ./DesktopAdventures
+
+# terminal 2: the Archipelago client
+cd Archipelago
+python -m worlds.yoda_stories.YodaStoriesClient --connect <server:port> --name <slot>
+```
+
+The client polls the bridge for the current map and script flags, reports
+`LocationChecks` to the server, and forwards received items to the game via
+`GIVE` (planet-access and filler items are logic-only and not given in-game).
+
+Verified locally: solo seed hosted on a local MultiServer, client joined as
+"Yoda Stories", sent LocationChecks and forwarded items through the bridge.
+
 ## Status
 
 Scaffold: the world generates and passes Archipelago's ID test suite, and the
