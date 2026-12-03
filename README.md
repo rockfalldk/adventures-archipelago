@@ -78,8 +78,15 @@ patch, run this once instead:
 sed -i 's/-std=c99 -Wall/-std=c99 -Wall -fcommon/' CMakeLists.txt
 ```
 
-cp /path/to/game/CD/YODESK.DTA ../bin/
+cp /path/to/game/CD/YODESK.DTA ../bin/   # exact case matters on Linux: YODESK.DTA
 cd ../bin && ./DesktopAdventures
+```
+
+On machines where NVIDIA GLX is broken (X Error: BadValue / X_GLXCreateContext),
+force Mesa instead:
+
+```sh
+__GLX_VENDOR_LIBRARY_NAME=mesa ./DesktopAdventures
 ```
 
 In another terminal, dump the game's ID-to-name table (only text is shared,
