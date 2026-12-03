@@ -67,6 +67,16 @@ git clone https://github.com/shinyquagsire23/DesktopAdventures
 cd DesktopAdventures
 git apply /path/to/engine-bridge/0001-add-archipelago-bridge-to-desktopadventures.patch
 mkdir build && cd build && cmake .. && make
+```
+
+Note: the patch also adds `-fcommon` to `CMAKE_C_FLAGS`. The upstream engine
+declares globals in headers without `extern`, which fails to link on GCC >= 10
+(`multiple definition` errors). If you already applied an older version of the
+patch, run this once instead:
+
+```sh
+sed -i 's/-std=c99 -Wall/-std=c99 -Wall -fcommon/' CMakeLists.txt
+```
 
 cp /path/to/game/CD/YODESK.DTA ../bin/
 cd ../bin && ./DesktopAdventures
