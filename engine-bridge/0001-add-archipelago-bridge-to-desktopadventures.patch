@@ -289,7 +289,7 @@ index 0000000..00c48d6
 +
 +#endif
 diff --git a/src/pc/main.c b/src/pc/main.c
-index 69c2352..6030c06 100644
+index 69c2352..7dd81ee 100644
 --- a/src/pc/main.c
 +++ b/src/pc/main.c
 @@ -38,6 +38,7 @@
@@ -300,7 +300,19 @@ index 69c2352..6030c06 100644
  
  #ifdef __EMSCRIPTEN__
  #include <emscripten.h>
-@@ -106,6 +107,8 @@ int main(int argc, char **argv)
+@@ -85,7 +86,10 @@ int main(int argc, char **argv)
+         SDL_HEIGHT = 720;
+     }
+ 
+-    SDL_CreateWindowAndRenderer(SDL_WIDTH, SDL_HEIGHT, 0, &displayWindow, &displayRenderer);
++    displayWindow = SDL_CreateWindow("DesktopAdventures", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, SDL_WIDTH, SDL_HEIGHT, 0);
++    displayRenderer = SDL_CreateRenderer(displayWindow, -1, SDL_RENDERER_SOFTWARE);
++    if (!displayRenderer)
++        displayRenderer = SDL_CreateRenderer(displayWindow, -1, 0);
+     SDL_GetRendererInfo(displayRenderer, &displayRendererInfo);
+     SDL_SetRenderDrawBlendMode(displayRenderer, SDL_BLENDMODE_BLEND);
+ 
+@@ -106,6 +110,8 @@ int main(int argc, char **argv)
          return -1;
      }
  
@@ -309,7 +321,7 @@ index 69c2352..6030c06 100644
      last_time = clock();
  
  #ifdef __EMSCRIPTEN__
-@@ -117,6 +120,7 @@ int main(int argc, char **argv)
+@@ -117,6 +123,7 @@ int main(int argc, char **argv)
      }
  #endif
  
@@ -317,7 +329,7 @@ index 69c2352..6030c06 100644
      sound_exit();
      Quit(0);
      return (0);
-@@ -141,6 +145,7 @@ void loop_iter()
+@@ -141,6 +148,7 @@ void loop_iter()
      ui_update();
  
      update_world(delta);
