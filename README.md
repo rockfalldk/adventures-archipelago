@@ -1,0 +1,58 @@
+# adventures-archipelago
+
+Work-in-progress Archipelago (archipelago.gg) integration for the LucasArts
+**Desktop Adventures** games, starting with **Star Wars: Yoda Stories** (1997).
+
+Yoda Stories does not use the SCUMM engine; it runs on LucasArts' proprietary
+Desktop Adventures engine. This project therefore has two parts:
+
+```
+worlds/yoda_stories/    Archipelago "world" (APWorld) - drop into an Archipelago checkout
+engine-bridge/          Patch that adds a localhost bridge to the open-source
+                        DesktopAdventures engine + reference client
+```
+
+## How it fits together
+
+```
+Archipelago server <--websocket--> AP client (worlds/yoda_stories/Client.py)
+                                        |
+                              127.0.0.1:38281 (plain text protocol)
+                                        |
+                        DesktopAdventures engine (patched, engine-bridge/)
+                                        |
+                                Yoda Stories game data (you provide)
+```
+
+The bridge only listens on loopback. It exposes read/write access to the
+engine's game state (current map, inventory, script variables, one-shot
+flags) so a client can report location checks and inject received items.
+
+## Bridge protocol (127.0.0.1:38281, one command per line)
+
+| Command          | Response                                   |
+|------------------|--------------------------------------------|
+| `PING`           | `PONG`                                     |
+| `GET map`        | `MAP <id>`                                 |
+| `GET inventory`  | `INV <count> <item_id> ...`                |
+| `GET has <hex>`  | `HAS 0|1`                                  |
+| `GET vars`       | `VARS <global> <temp> <rand>`              |
+| `GET flag <hex>` | `FLAG 0|1`                                 |
+| `GIVE <hex>`     | `OK` (adds item to inventory)              |
+| `TAKE <hex>`     | `OK` (removes item from inventory)         |
+
+## Setup
+
+1. You need your own copy of the game. No game files are included in this
+   repository, and none should be uploaded.
+2. Build the engine with the bridge (see `engine-bridge/README.md`).
+3. Copy `worlds/yoda_stories/` into `worlds/` of an Archipelago checkout
+   (https://github.com/ArchipelagoMW/Archipelago).
+4. Generate a seed and connect the client.
+
+## Status
+
+Scaffold: the world generates and passes Archipelago's ID test suite, and the
+bridge protocol is verified end-to-end against a test harness. Item/location
+tables are placeholders - real mapping of Yoda Stories' objects and puzzles is
+the next step.

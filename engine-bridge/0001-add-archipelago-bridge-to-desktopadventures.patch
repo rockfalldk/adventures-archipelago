@@ -1,0 +1,302 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 884936b..c9aa061 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -28,6 +28,8 @@ include_directories(${DesktopAdventures_SOURCE_DIR}/src/pc/)
+ set(SOURCE_FILES
+     src/pc/main.c
+     src/pc/main.h
++    src/ap_bridge.c
++    src/include/ap_bridge.h
+     src/assets.c
+     src/include/assets.h
+     src/character.c
+diff --git a/src/ap_bridge.c b/src/ap_bridge.c
+new file mode 100644
+index 0000000..9d4c0b5
+--- /dev/null
++++ b/src/ap_bridge.c
+@@ -0,0 +1,228 @@
++#include "ap_bridge.h"
++
++#ifdef PC_BUILD
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <stdarg.h>
++#include <string.h>
++#include <errno.h>
++#include <unistd.h>
++#include <fcntl.h>
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <arpa/inet.h>
++
++#include "map.h"
++#include "player.h"
++
++#define AP_BRIDGE_PORT 38281
++#define AP_BRIDGE_BACKLOG 1
++#define AP_BRIDGE_RX_CAP 8192
++
++static int listener_fd = -1;
++static int client_fd = -1;
++static char rx_buf[AP_BRIDGE_RX_CAP];
++static size_t rx_len = 0;
++
++static void set_nonblocking(int fd)
++{
++    int flags = fcntl(fd, F_GETFL, 0);
++    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
++}
++
++static void send_all(const char *data, size_t len)
++{
++    size_t sent = 0;
++    while (sent < len)
++    {
++        ssize_t n = send(client_fd, data + sent, len - sent, MSG_NOSIGNAL);
++        if (n <= 0)
++            return;
++        sent += (size_t)n;
++    }
++}
++
++static void send_line(const char *fmt, ...)
++{
++    char out[1024];
++    va_list args;
++    va_start(args, fmt);
++    int len = vsnprintf(out, sizeof(out), fmt, args);
++    va_end(args);
++    if (len > 0)
++        send_all(out, (size_t)len);
++}
++
++static void handle_line(char *line)
++{
++    char cmd[32];
++    unsigned int arg = 0;
++
++    if (sscanf(line, "%31s", cmd) != 1)
++        return;
++
++    if (strcmp(cmd, "PING") == 0)
++        send_line("PONG\n");
++    else if (strcmp(cmd, "GET") == 0)
++    {
++        char what[32];
++        if (sscanf(line, "%*s %31s", what) != 1)
++        {
++            send_line("ERR\n");
++            return;
++        }
++        if (strcmp(what, "map") == 0)
++            send_line("MAP %u\n", map_get_id());
++        else if (strcmp(what, "inventory") == 0)
++        {
++            char out[1024];
++            int len = snprintf(out, sizeof(out), "INV %u", player_inventory_count);
++            for (int i = 0; i < player_inventory_count && len < (int)sizeof(out) - 8; i++)
++                len += snprintf(out + len, sizeof(out) - (size_t)len, " %u", player_inventory[i]);
++            snprintf(out + len, sizeof(out) - (size_t)len, "\n");
++            send_all(out, strlen(out));
++        }
++        else if (strcmp(what, "has") == 0)
++        {
++            if (sscanf(line, "%*s %*s %x", &arg) == 1)
++                send_line("HAS %d\n", player_has_item((u16)arg) ? 1 : 0);
++            else
++                send_line("ERR\n");
++        }
++        else if (strcmp(what, "vars") == 0)
++            send_line("VARS %u %u %u\n", map_get_global_var(), map_get_temp_var(), map_get_rand_var());
++        else if (strcmp(what, "flag") == 0)
++        {
++            if (sscanf(line, "%*s %*s %x", &arg) == 1)
++                send_line("FLAG %d\n", map_get_iact_flagonce((int)arg) ? 1 : 0);
++            else
++                send_line("ERR\n");
++        }
++        else
++            send_line("ERR\n");
++    }
++    else if (strcmp(cmd, "GIVE") == 0)
++    {
++        if (sscanf(line, "%*s %x", &arg) == 1)
++        {
++            player_add_item_to_inv((u16)arg);
++            send_line("OK\n");
++        }
++        else
++            send_line("ERR\n");
++    }
++    else if (strcmp(cmd, "TAKE") == 0)
++    {
++        if (sscanf(line, "%*s %x", &arg) == 1)
++        {
++            player_remove_item_from_inv((u16)arg);
++            send_line("OK\n");
++        }
++        else
++            send_line("ERR\n");
++    }
++    else
++        send_line("ERR\n");
++}
++
++void ap_bridge_init(void)
++{
++    struct sockaddr_in addr;
++
++    listener_fd = socket(AF_INET, SOCK_STREAM, 0);
++    if (listener_fd < 0)
++        return;
++
++    int one = 1;
++    setsockopt(listener_fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
++
++    memset(&addr, 0, sizeof(addr));
++    addr.sin_family = AF_INET;
++    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++    addr.sin_port = htons(AP_BRIDGE_PORT);
++
++    if (bind(listener_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0 ||
++        listen(listener_fd, AP_BRIDGE_BACKLOG) < 0)
++    {
++        close(listener_fd);
++        listener_fd = -1;
++        return;
++    }
++
++    set_nonblocking(listener_fd);
++}
++
++void ap_bridge_poll(void)
++{
++    if (listener_fd < 0)
++        return;
++
++    if (client_fd < 0)
++    {
++        int fd = accept(listener_fd, NULL, NULL);
++        if (fd >= 0)
++        {
++            set_nonblocking(fd);
++            client_fd = fd;
++            rx_len = 0;
++        }
++    }
++
++    if (client_fd < 0)
++        return;
++
++    char tmp[1024];
++    ssize_t n = recv(client_fd, tmp, sizeof(tmp), 0);
++    if (n == 0)
++    {
++        close(client_fd);
++        client_fd = -1;
++        return;
++    }
++    if (n < 0)
++    {
++        if (errno != EAGAIN && errno != EWOULDBLOCK)
++        {
++            close(client_fd);
++            client_fd = -1;
++        }
++        return;
++    }
++
++    if (rx_len + (size_t)n > sizeof(rx_buf))
++        rx_len = 0;
++    memcpy(rx_buf + rx_len, tmp, (size_t)n);
++    rx_len += (size_t)n;
++
++    char *start = rx_buf;
++    char *nl;
++    while ((nl = memchr(start, '\n', rx_len - (size_t)(start - rx_buf))) != NULL)
++    {
++        *nl = '\0';
++        if (nl > start && nl[-1] == '\r')
++            nl[-1] = '\0';
++        handle_line(start);
++        start = nl + 1;
++    }
++
++    size_t remaining = rx_len - (size_t)(start - rx_buf);
++    memmove(rx_buf, start, remaining);
++    rx_len = remaining;
++}
++
++void ap_bridge_shutdown(void)
++{
++    if (client_fd >= 0)
++    {
++        close(client_fd);
++        client_fd = -1;
++    }
++    if (listener_fd >= 0)
++    {
++        close(listener_fd);
++        listener_fd = -1;
++    }
++}
++
++#endif
+diff --git a/src/include/ap_bridge.h b/src/include/ap_bridge.h
+new file mode 100644
+index 0000000..00c48d6
+--- /dev/null
++++ b/src/include/ap_bridge.h
+@@ -0,0 +1,12 @@
++#ifndef AP_BRIDGE_H
++#define AP_BRIDGE_H
++
++#ifdef PC_BUILD
++
++void ap_bridge_init(void);
++void ap_bridge_poll(void);
++void ap_bridge_shutdown(void);
++
++#endif
++
++#endif
+diff --git a/src/pc/main.c b/src/pc/main.c
+index 69c2352..6030c06 100644
+--- a/src/pc/main.c
++++ b/src/pc/main.c
+@@ -38,6 +38,7 @@
+ #include "font.h"
+ #include "map.h"
+ #include "ui.h"
++#include "ap_bridge.h"
+ 
+ #ifdef __EMSCRIPTEN__
+ #include <emscripten.h>
+@@ -106,6 +107,8 @@ int main(int argc, char **argv)
+         return -1;
+     }
+ 
++    ap_bridge_init();
++
+     last_time = clock();
+ 
+ #ifdef __EMSCRIPTEN__
+@@ -117,6 +120,7 @@ int main(int argc, char **argv)
+     }
+ #endif
+ 
++    ap_bridge_shutdown();
+     sound_exit();
+     Quit(0);
+     return (0);
+@@ -141,6 +145,7 @@ void loop_iter()
+     ui_update();
+ 
+     update_world(delta);
++    ap_bridge_poll();
+ 
+ #ifdef __EMSCRIPTEN__
+     if (done) {
