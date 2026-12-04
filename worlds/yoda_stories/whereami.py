@@ -47,16 +47,18 @@ def main():
 
     print(f"current map: {m}  planet: {planet_of.get(m, '?')}")
     print(f"inventory: {[hex(i) + ' ' + names.get(i, '?') for i in inv]}")
-    maps = reach(warps, m) if m in warps or True else {m}
+    maps = reach(warps, m) | {m}
     need = set()
-    for mm in reach(warps, 93) | {m}:
+    for mm in maps:
         need.update(req.get(mm, []))
     need.discard(0xFFFF)
-    missing = sorted(i for i in need if i not in inv)
-    print(f"required items (hub area + here) not in inventory:")
+    real = {i for i in need if i in names and not names[i].startswith("END") and not names[i].startswith("End")}
+    missing = sorted(i for i in real if i not in inv)
+    print(f"items required on THIS map area but not in inventory:")
     for i in missing:
         locs = [(gm, planet_of.get(gm, "?")) for gm in give_where.get(i, [])]
         print(f"  {i:#x} {names.get(i, '?')}  given on maps: {locs}")
+    print("warps from here:", warps.get(m, []))
 
 
 if __name__ == "__main__":
