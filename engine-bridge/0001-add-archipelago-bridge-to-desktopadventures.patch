@@ -22,10 +22,10 @@ index 884936b..61dac23 100644
      src/character.c
 diff --git a/src/ap_bridge.c b/src/ap_bridge.c
 new file mode 100644
-index 0000000..d269935
+index 0000000..cbfd1a7
 --- /dev/null
 +++ b/src/ap_bridge.c
-@@ -0,0 +1,364 @@
+@@ -0,0 +1,390 @@
 +#include "ap_bridge.h"
 +
 +#ifdef PC_BUILD
@@ -53,10 +53,13 @@ index 0000000..d269935
 +#define AP_BRIDGE_BACKLOG 1
 +#define AP_BRIDGE_RX_CAP 8192
 +
++#define AP_BRIDGE_MAX_CLIENTS 4
++
 +static int listener_fd = -1;
-+static int client_fd = -1;
-+static char rx_buf[AP_BRIDGE_RX_CAP];
-+static size_t rx_len = 0;
++static int client_fds[AP_BRIDGE_MAX_CLIENTS];
++static char rx_buf[AP_BRIDGE_MAX_CLIENTS][AP_BRIDGE_RX_CAP];
++static size_t rx_len[AP_BRIDGE_MAX_CLIENTS];
++static int resp_fd = -1;
 +static u8 unlocked_planets = 0;
 +
 +u8 ap_get_unlocked_planets(void)
@@ -110,7 +113,7 @@ index 0000000..d269935
 +    size_t sent = 0;
 +    while (sent < len)
 +    {
-+        ssize_t n = send(client_fd, data + sent, len - sent, MSG_NOSIGNAL);
++        ssize_t n = send(resp_fd, data + sent, len - sent, MSG_NOSIGNAL);
 +        if (n <= 0)
 +            return;
 +        sent += (size_t)n;
@@ -294,6 +297,9 @@ index 0000000..d269935
 +{
 +    struct sockaddr_in addr;
 +
++    for (int i = 0; i < AP_BRIDGE_MAX_CLIENTS; i++)
++        client_fds[i] = -1;
++
 +    listener_fd = socket(AF_INET, SOCK_STREAM, 0);
 +    if (listener_fd < 0)
 +        return;
@@ -322,65 +328,85 @@ index 0000000..d269935
 +    if (listener_fd < 0)
 +        return;
 +
-+    if (client_fd < 0)
++    for (;;)
 +    {
 +        int fd = accept(listener_fd, NULL, NULL);
-+        if (fd >= 0)
++        if (fd < 0)
++            break;
++        int slot = -1;
++        for (int i = 0; i < AP_BRIDGE_MAX_CLIENTS; i++)
 +        {
-+            set_nonblocking(fd);
-+            client_fd = fd;
-+            rx_len = 0;
++            if (client_fds[i] < 0)
++            {
++                slot = i;
++                break;
++            }
 +        }
++        if (slot < 0)
++        {
++            close(fd);
++            continue;
++        }
++        set_nonblocking(fd);
++        client_fds[slot] = fd;
++        rx_len[slot] = 0;
 +    }
-+
-+    if (client_fd < 0)
-+        return;
 +
 +    char tmp[1024];
-+    ssize_t n = recv(client_fd, tmp, sizeof(tmp), 0);
-+    if (n == 0)
++    for (int c = 0; c < AP_BRIDGE_MAX_CLIENTS; c++)
 +    {
-+        close(client_fd);
-+        client_fd = -1;
-+        return;
-+    }
-+    if (n < 0)
-+    {
-+        if (errno != EAGAIN && errno != EWOULDBLOCK)
++        if (client_fds[c] < 0)
++            continue;
++
++        ssize_t n = recv(client_fds[c], tmp, sizeof(tmp), 0);
++        if (n == 0)
 +        {
-+            close(client_fd);
-+            client_fd = -1;
++            close(client_fds[c]);
++            client_fds[c] = -1;
++            continue;
 +        }
-+        return;
++        if (n < 0)
++        {
++            if (errno != EAGAIN && errno != EWOULDBLOCK)
++            {
++                close(client_fds[c]);
++                client_fds[c] = -1;
++            }
++            continue;
++        }
++
++        if (rx_len[c] + (size_t)n > AP_BRIDGE_RX_CAP)
++            rx_len[c] = 0;
++        memcpy(rx_buf[c] + rx_len[c], tmp, (size_t)n);
++        rx_len[c] += (size_t)n;
++
++        resp_fd = client_fds[c];
++        char *start = rx_buf[c];
++        char *nl;
++        while ((nl = memchr(start, '\n', rx_len[c] - (size_t)(start - rx_buf[c]))) != NULL)
++        {
++            *nl = '\0';
++            if (nl > start && nl[-1] == '\r')
++                nl[-1] = '\0';
++            handle_line(start);
++            start = nl + 1;
++        }
++
++        size_t remaining = rx_len[c] - (size_t)(start - rx_buf[c]);
++        memmove(rx_buf[c], start, remaining);
++        rx_len[c] = remaining;
 +    }
-+
-+    if (rx_len + (size_t)n > sizeof(rx_buf))
-+        rx_len = 0;
-+    memcpy(rx_buf + rx_len, tmp, (size_t)n);
-+    rx_len += (size_t)n;
-+
-+    char *start = rx_buf;
-+    char *nl;
-+    while ((nl = memchr(start, '\n', rx_len - (size_t)(start - rx_buf))) != NULL)
-+    {
-+        *nl = '\0';
-+        if (nl > start && nl[-1] == '\r')
-+            nl[-1] = '\0';
-+        handle_line(start);
-+        start = nl + 1;
-+    }
-+
-+    size_t remaining = rx_len - (size_t)(start - rx_buf);
-+    memmove(rx_buf, start, remaining);
-+    rx_len = remaining;
 +}
 +
 +void ap_bridge_shutdown(void)
 +{
-+    if (client_fd >= 0)
++    for (int i = 0; i < AP_BRIDGE_MAX_CLIENTS; i++)
 +    {
-+        close(client_fd);
-+        client_fd = -1;
++        if (client_fds[i] >= 0)
++        {
++            close(client_fds[i]);
++            client_fds[i] = -1;
++        }
 +    }
 +    if (listener_fd >= 0)
 +    {
