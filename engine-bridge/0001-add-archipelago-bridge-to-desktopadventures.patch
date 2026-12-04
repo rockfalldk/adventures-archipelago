@@ -498,6 +498,24 @@ index 69c2352..7dd81ee 100644
  
  #ifdef __EMSCRIPTEN__
      if (done) {
+diff --git a/src/player.c b/src/player.c
+index 1dfd237..81e766a 100644
+--- a/src/player.c
++++ b/src/player.c
+@@ -846,11 +846,11 @@ void player_update()
+ 
+     iact_set_trigger(IACT_TRIG_PlayerAtPos, 2, player_entity.x, player_entity.y);
+ 
+-    if(BUTTON_FIRE_STATE && PLAYER_EQUIPPED_ITEM != 0xFFFF && !player_entity.attacking)
++    if(BUTTON_FIRE_STATE && PLAYER_EQUIPPED_ITEM != 0xFFFF && PLAYER_EQUIPPED_ITEM < player_inventory_count && !player_entity.attacking)
+     {
+         for(int i = 0; i < 0x100; i++)
+         {
+-            if(char_data[i]->frames[FRAME_WEAPON_ICON] == player_inventory[PLAYER_EQUIPPED_ITEM])
++            if(char_data[i] && char_data[i]->frames[FRAME_WEAPON_ICON] == player_inventory[PLAYER_EQUIPPED_ITEM])
+             {
+                 bool continue_attack = true;
+                 switch(last_dir)
 diff --git a/src/render_buffer.c b/src/render_buffer.c
 index f97c679..4e74137 100644
 --- a/src/render_buffer.c
