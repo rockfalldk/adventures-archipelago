@@ -22,10 +22,10 @@ index 884936b..61dac23 100644
      src/character.c
 diff --git a/src/ap_bridge.c b/src/ap_bridge.c
 new file mode 100644
-index 0000000..802ee35
+index 0000000..d269935
 --- /dev/null
 +++ b/src/ap_bridge.c
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,364 @@
 +#include "ap_bridge.h"
 +
 +#ifdef PC_BUILD
@@ -57,6 +57,47 @@ index 0000000..802ee35
 +static int client_fd = -1;
 +static char rx_buf[AP_BRIDGE_RX_CAP];
 +static size_t rx_len = 0;
++static u8 unlocked_planets = 0;
++
++u8 ap_get_unlocked_planets(void)
++{
++    return unlocked_planets;
++}
++
++void ap_unlock_planet(u16 start_item)
++{
++    switch (start_item)
++    {
++        case 0x63C:
++            unlocked_planets |= 1;
++            break;
++        case 0x58B:
++            unlocked_planets |= 2;
++            break;
++        case 0x651:
++            unlocked_planets |= 4;
++            break;
++        default:
++            break;
++    }
++}
++
++bool ap_planet_unlocked(u16 start_item)
++{
++    if (!unlocked_planets)
++        return start_item == 0x651;
++    switch (start_item)
++    {
++        case 0x63C:
++            return (unlocked_planets & 1) != 0;
++        case 0x58B:
++            return (unlocked_planets & 2) != 0;
++        case 0x651:
++            return (unlocked_planets & 4) != 0;
++        default:
++            return false;
++    }
++}
 +
 +static void set_nonblocking(int fd)
 +{
@@ -123,6 +164,8 @@ index 0000000..802ee35
 +            else
 +                send_line("ERR\n");
 +        }
++        else if (strcmp(what, "planets") == 0)
++            send_line("PLANETS %u\n", unlocked_planets);
 +        else if (strcmp(what, "vars") == 0)
 +            send_line("VARS %u %u %u\n", map_get_global_var(), map_get_temp_var(), map_get_rand_var());
 +        else if (strcmp(what, "flag") == 0)
@@ -131,6 +174,16 @@ index 0000000..802ee35
 +                send_line("FLAG %d\n", map_get_iact_flagonce((int)arg) ? 1 : 0);
 +            else
 +                send_line("ERR\n");
++        }
++        else
++            send_line("ERR\n");
++    }
++    else if (strcmp(cmd, "UNLOCK") == 0)
++    {
++        if (sscanf(line, "%*s %x", &arg) == 1)
++        {
++            ap_unlock_planet((u16)arg);
++            send_line("OK\n");
 +        }
 +        else
 +            send_line("ERR\n");
@@ -337,20 +390,61 @@ index 0000000..802ee35
 +}
 +
 +#endif
+diff --git a/src/iact.c b/src/iact.c
+index ae4116b..8a8cca7 100644
+--- a/src/iact.c
++++ b/src/iact.c
+@@ -31,6 +31,7 @@
+ #include "sound.h"
+ #include "assets.h"
+ #include "player.h"
++#include "ap_bridge.h"
+ #include "screen.h"
+ 
+ #ifdef PC_BUILD
+@@ -491,21 +492,9 @@ void iact_update()
+                         conditions_met = false; //TODO
+                         break;
+                     case IACT_TRIG_CheckStartItem:
+-                        //TODO: This is a hack! Dagobah relies on this command to determine which planet is linked to each mission.
+-                        //      This should be implemented along with random world generation.
+-
+                         if(!load_demo)
+                         {
+-                            //Tatooine
+-                            /*if(args[0] == 0x063c)
+-                                conditions_met = true;*/
+-
+-                            //Ice Planet
+-                            /*if (args[0] == 0x058b)
+-                                conditions_met = true;*/
+-
+-                            //Endor
+-                            if(args[0] == 0x0651)
++                            if(ap_planet_unlocked(args[0]))
+                                 conditions_met = true;
+                         }
+                         else
 diff --git a/src/include/ap_bridge.h b/src/include/ap_bridge.h
 new file mode 100644
-index 0000000..00c48d6
+index 0000000..2b037a7
 --- /dev/null
 +++ b/src/include/ap_bridge.h
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,18 @@
 +#ifndef AP_BRIDGE_H
 +#define AP_BRIDGE_H
 +
 +#ifdef PC_BUILD
 +
++#include "useful.h"
++
 +void ap_bridge_init(void);
 +void ap_bridge_poll(void);
 +void ap_bridge_shutdown(void);
++
++u8 ap_get_unlocked_planets(void);
++bool ap_planet_unlocked(u16 start_item);
++void ap_unlock_planet(u16 start_item);
 +
 +#endif
 +

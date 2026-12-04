@@ -94,7 +94,9 @@ async def game_watcher(ctx: YodaStoriesContext):
                     await ctx.send_msgs([{"cmd": "LocationChecks", "locations": new_checks}])
                 while ctx.send_index < len(ctx.items_received):
                     code = ctx.items_received[ctx.send_index].item
-                    if code not in LOGIC_ONLY_CODES:
+                    if code in ACCESS_ITEM_CODES:
+                        ctx.bridge.unlock_planet(code)
+                    elif code != FILLER_CODE:
                         ctx.bridge.give(code)
                     ctx.send_index += 1
                 if ctx.send_index:

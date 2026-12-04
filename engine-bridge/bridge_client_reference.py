@@ -56,6 +56,12 @@ class YodaStoriesBridge:
     def take(self, item_id: int) -> bool:
         return self._cmd(f"TAKE {item_id:x}") == "OK"
 
+    def unlock_planet(self, start_item: int) -> bool:
+        return self._cmd(f"UNLOCK {start_item:x}") == "OK"
+
+    def get_planets(self) -> int:
+        return int(self._cmd("GET planets").split()[1])
+
     def _dump(self, request: str) -> list:
         if self._sock is None:
             raise ConnectionError("bridge not connected")
@@ -65,7 +71,7 @@ class YodaStoriesBridge:
         while True:
             while b"\n" in buf:
                 raw, buf = buf.split(b"\n", 1)
-                text = raw.decode("latin-1")
+                text = raw.decode("utf-8", errors="replace")
                 if text == "END":
                     return lines
                 if text.startswith("ERR"):

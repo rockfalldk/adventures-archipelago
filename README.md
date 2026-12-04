@@ -43,6 +43,12 @@ flags) so a client can report location checks and inject received items.
 | `DUMP names`     | `NAME <id_hex> <name>` lines, then `END`  |
 | `DUMP zones`     | `ZONE <map_id> iacts=<count>` lines, then `END` |
 | `DUMP scripts <map_hex>` | `IACT`/`TRIG`/`CMD`/`STR` lines, then `END` |
+| `UNLOCK <start_item_hex>` | `OK` (unlocks a planet: 63c/58b/651)   |
+| `GET planets`    | `PLANETS <bitmask>`                            |
+
+Planet unlock state lives in the engine: the patched `CheckStartItem` trigger
+asks the bridge which planets are unlocked instead of hardcoding Endor, so the
+"Tatooine/Ice Planet/Endor Access" items genuinely gate the planets in-game.
 
 `DUMP names` lists the game's object/item name table (ID to name) and is how
 the item table for the world is mapped from a local copy of the game. Game
