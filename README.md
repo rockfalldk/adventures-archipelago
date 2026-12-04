@@ -45,6 +45,12 @@ flags) so a client can report location checks and inject received items.
 | `DUMP scripts <map_hex>` | `IACT`/`TRIG`/`CMD`/`STR` lines, then `END` |
 | `UNLOCK <start_item_hex>` | `OK` (unlocks a planet: 63c/58b/651)   |
 | `GET planets`    | `PLANETS <bitmask>`                            |
+| `ADDXP <hex>`    | `OK` (adds experience; Yoda dialogue gates on it) |
+| `GET xp`         | `XP <value>`                                   |
+
+Note: the upstream engine never modifies `player_experience` (TODO upstream),
+so Yoda's `ExperienceEq` dialogues could never trigger. The client now sends
+`ADDXP 1` per location check, so Yoda wakes up at 5/10/15/17 checks.
 
 Planet unlock state lives in the engine: the patched `CheckStartItem` trigger
 asks the bridge which planets are unlocked instead of hardcoding Endor, so the

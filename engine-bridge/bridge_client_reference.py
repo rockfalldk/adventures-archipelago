@@ -62,6 +62,12 @@ class YodaStoriesBridge:
     def get_planets(self) -> int:
         return int(self._cmd("GET planets").split()[1])
 
+    def add_xp(self, amount: int) -> bool:
+        return self._cmd(f"ADDXP {amount:x}") == "OK"
+
+    def get_xp(self) -> int:
+        return int(self._cmd("GET xp").split()[1])
+
     def _dump(self, request: str) -> list:
         if self._sock is None:
             raise ConnectionError("bridge not connected")

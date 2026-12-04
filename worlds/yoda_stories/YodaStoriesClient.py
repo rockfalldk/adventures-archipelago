@@ -92,6 +92,7 @@ async def game_watcher(ctx: YodaStoriesContext):
                 if new_checks:
                     logger.info(f"Sending LocationChecks: {new_checks}")
                     await ctx.send_msgs([{"cmd": "LocationChecks", "locations": new_checks}])
+                    ctx.bridge.add_xp(len(new_checks))
                 while ctx.send_index < len(ctx.items_received):
                     code = ctx.items_received[ctx.send_index].item
                     if code in ACCESS_ITEM_CODES:

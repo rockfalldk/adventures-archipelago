@@ -22,10 +22,10 @@ index 884936b..61dac23 100644
      src/character.c
 diff --git a/src/ap_bridge.c b/src/ap_bridge.c
 new file mode 100644
-index 0000000..cbfd1a7
+index 0000000..622a888
 --- /dev/null
 +++ b/src/ap_bridge.c
-@@ -0,0 +1,390 @@
+@@ -0,0 +1,402 @@
 +#include "ap_bridge.h"
 +
 +#ifdef PC_BUILD
@@ -169,6 +169,8 @@ index 0000000..cbfd1a7
 +        }
 +        else if (strcmp(what, "planets") == 0)
 +            send_line("PLANETS %u\n", unlocked_planets);
++        else if (strcmp(what, "xp") == 0)
++            send_line("XP %u\n", player_experience);
 +        else if (strcmp(what, "vars") == 0)
 +            send_line("VARS %u %u %u\n", map_get_global_var(), map_get_temp_var(), map_get_rand_var());
 +        else if (strcmp(what, "flag") == 0)
@@ -177,6 +179,16 @@ index 0000000..cbfd1a7
 +                send_line("FLAG %d\n", map_get_iact_flagonce((int)arg) ? 1 : 0);
 +            else
 +                send_line("ERR\n");
++        }
++        else
++            send_line("ERR\n");
++    }
++    else if (strcmp(cmd, "ADDXP") == 0)
++    {
++        if (sscanf(line, "%*s %x", &arg) == 1)
++        {
++            player_experience += (u16)arg;
++            send_line("OK\n");
 +        }
 +        else
 +            send_line("ERR\n");
