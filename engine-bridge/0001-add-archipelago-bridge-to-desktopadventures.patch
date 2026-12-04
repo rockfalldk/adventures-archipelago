@@ -498,3 +498,22 @@ index 69c2352..7dd81ee 100644
  
  #ifdef __EMSCRIPTEN__
      if (done) {
+diff --git a/src/render_buffer.c b/src/render_buffer.c
+index f97c679..4e74137 100644
+--- a/src/render_buffer.c
++++ b/src/render_buffer.c
+@@ -103,6 +103,14 @@ void render_text(int x, int y, char *text)
+ 
+     for(int i = 0; i < strlen(text); i++)
+     {
++        if(text[i] == '\n')
++        {
++            x = 0;
++            y += 10;
++            continue;
++        }
++        if(text[i] == '\r')
++            continue;
+         if(x > 280)
+         {
+             x = 0;
