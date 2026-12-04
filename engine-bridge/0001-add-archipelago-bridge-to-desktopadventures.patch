@@ -390,6 +390,19 @@ index 0000000..d269935
 +}
 +
 +#endif
+diff --git a/src/assets.c b/src/assets.c
+index 2c863c7..85597b4 100644
+--- a/src/assets.c
++++ b/src/assets.c
+@@ -414,7 +414,7 @@ bool load_resources()
+             u32 size = read_long();
+             log("Found CHAR at %x, size %x\n", tag_seek, size);
+ 
+-            char_data = malloc((size / (is_yoda ? 0x54 : 0x4E)) * sizeof(char*));
++            char_data = calloc(0x10000, sizeof(char*));
+ 
+             for(int j = 0; j < (size / (is_yoda ? 0x54 : 0x4E)); j++)
+             {
 diff --git a/src/iact.c b/src/iact.c
 index ae4116b..8a8cca7 100644
 --- a/src/iact.c
@@ -499,7 +512,7 @@ index 69c2352..7dd81ee 100644
  #ifdef __EMSCRIPTEN__
      if (done) {
 diff --git a/src/player.c b/src/player.c
-index 1dfd237..81e766a 100644
+index 1dfd237..03ce52e 100644
 --- a/src/player.c
 +++ b/src/player.c
 @@ -846,11 +846,11 @@ void player_update()
@@ -509,7 +522,8 @@ index 1dfd237..81e766a 100644
 -    if(BUTTON_FIRE_STATE && PLAYER_EQUIPPED_ITEM != 0xFFFF && !player_entity.attacking)
 +    if(BUTTON_FIRE_STATE && PLAYER_EQUIPPED_ITEM != 0xFFFF && PLAYER_EQUIPPED_ITEM < player_inventory_count && !player_entity.attacking)
      {
-         for(int i = 0; i < 0x100; i++)
+-        for(int i = 0; i < 0x100; i++)
++        for(int i = 0; i < 0x10000; i++)
          {
 -            if(char_data[i]->frames[FRAME_WEAPON_ICON] == player_inventory[PLAYER_EQUIPPED_ITEM])
 +            if(char_data[i] && char_data[i]->frames[FRAME_WEAPON_ICON] == player_inventory[PLAYER_EQUIPPED_ITEM])
